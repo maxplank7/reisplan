@@ -39,6 +39,8 @@ address{font-style:normal;user-select:all;margin:4px 0}
 .kn a,.kn button{flex:1 1 auto;display:flex;align-items:center;justify-content:center;text-align:center;min-height:48px;padding:8px 14px;border-radius:10px;border:2px solid var(--p);background:transparent;color:var(--p);font-family:inherit;font-size:16px;font-weight:700;line-height:1.2;text-decoration:none;cursor:pointer}
 .kn .hoofd{background:var(--p);color:#fff}
 .slaap{background:#ffe9d9}
+.taak{background:#fff3c4}.klaar{opacity:.6}.klaar h3,.dagen .af{text-decoration:line-through}
+.doen{border-top:2px solid var(--p);margin-top:14px;padding-top:12px}.doen a{color:inherit;display:block;padding:11px 0;font-weight:700}
 .nu{box-shadow:0 0 0 5px var(--g)}.voorbij{opacity:.55}
 @media(max-width:820px){.vak{grid-template-columns:minmax(0,1fr)}aside{position:static}}
 @media print{nav,.kn,.foto{display:none}article{break-inside:avoid}}
@@ -68,8 +70,13 @@ const V=(a,b,uit,aan,vanaf,let_)=>({s:'vlucht',a,b,uit,aan,vanaf,let:let_});
 // Rijtijden volgens Google Maps op 26/12/2026.
 const MIN={KBV:26,PEN:26,LGK:8,SIN:20};
 const S=(h,a,b,n,lh)=>({s:'slaap',h:H[h],a,b,n,lh});
+// Een taak: a = vanaf dan kan het, b = dan moet het klaar zijn.
+const T=(id,naam,a,b,tot,let_,kn)=>({s:'taak',id,naam,a,b,tot,let:let_,kn});
 const R=[
-{id:'heen',t:'Heenreis',k:[V('2026-12-28T11:20+01:00','2026-12-29T06:55+08:00','BRU','SIN',null,'Vlucht SQ 303.'),
+{id:'heen',t:'Heenreis',k:[
+ T('tdac','Aankomstkaart Thailand invullen','2026-12-27T00:00+01:00','2026-12-29T10:05+07:00','voor de landing in Phuket op dinsdag 29 december','Gratis, voor elke reiziger, ook de kinderen. Hou de paspoorten, vlucht SQ 728 en het adres van het hotel klaar.',[['Naar de aankomstkaart','https://tdac.immigration.go.th']]),
+ T('pas','Boarding passes Singapore-Phuket ophalen','2026-12-27T00:00+01:00','2026-12-29T09:00+08:00','voor vlucht SQ 728 op dinsdag 29 december','In de app van Singapore Airlines, of aan de balie in Zaventem.',[['Singapore Airlines','https://www.singaporeair.com']]),
+ V('2026-12-28T11:20+01:00','2026-12-29T06:55+08:00','BRU','SIN',null,'Vlucht SQ 303.'),
  V('2026-12-29T09:00+08:00','2026-12-29T10:05+07:00','SIN','HKT',null,'Vlucht SQ 728, vertrek in terminal 2. Overstap van 2 uur 5.')]},
 {id:'koh-yao-yai',t:'Koh Yao Yai',k:[
  {s:'rit',naam:'Van Phuket naar Koh Yao Yai',a:'2026-12-29T10:05+07:00',b:'2026-12-29T15:00+07:00',let:'Met de auto naar de steiger, dan met de boot naar het eiland. Volgens boekingssites vertrekt de boot aan Ao Po Grand Marina: vraag steiger en uur na bij het hotel.',kn:[['Route naar de steiger (±&nbsp;28&nbsp;min)',RT('Ao Po Grand Marina Phuket',L.HKT[1])],['Bel het hotel','tel:+66935741154']]},
@@ -77,11 +84,14 @@ const R=[
  {s:'afspraak',naam:'Batikworkshop',a:'2026-12-31T14:00+07:00',b:'2026-12-31T16:00+07:00',plek:'Batik de Kohyao',adres:'26/5 Ko Yao Yai, Ko Yao District, Phang Nga, Thailand',let:'Afgesproken voor 8 personen.',kn:[['Open in Maps',M('Batik de Kohyao')],['Route vanaf het hotel (±&nbsp;17&nbsp;min)',RT('Batik de Kohyao',H.kyy.maps)],['Bel','tel:+66907097369']]}]},
 {id:'krabi',t:'Krabi',k:[
  {s:'rit',naam:'Van Koh Yao Yai naar Ao Nang',a:'2027-01-03T00:00+07:00',b:'2027-01-03T15:00+07:00',let:'Ongeveer 1,5 uur volgens onze planning. Vraag bij het hotel na waar en wanneer de boot naar Krabi vertrekt en waar hij aankomt.',kn:[['Route naar de villa, van waar je bent',RT(H.villa.maps)],['Bel het hotel','tel:+66935741154']]},
- S('villa','2027-01-03','2027-01-07',4)]},
+ S('villa','2027-01-03','2027-01-07',4),
+ T('mdac','Aankomstkaart Maleisië invullen','2027-01-05T00:00+07:00','2027-01-07T14:20+08:00','voor de landing in Kuala Lumpur op donderdag 7 januari','Gratis, voor elke reiziger, met gezondheidsverklaring. Het systeem verandert vanaf 1 januari: kijk op de site of je het NIISe-portaal of de app MyNIISe nodig hebt.',[['Immigratiedienst Maleisië','https://www.imi.gov.my']])]},
 {id:'penang',t:'Penang',k:[V('2027-01-07T11:50+07:00','2027-01-07T14:20+08:00','KBV','KUL','villa'),
  V('2027-01-07T16:30+08:00','2027-01-07T17:30+08:00','KUL','PEN',null,'Overstap van 2 uur 10. Kuala Lumpur heeft twee terminals: kijk na of je moet wisselen.'),
- S('aayu','2027-01-07','2027-01-10',3,'PEN')]},
-{id:'langkawi',t:'Langkawi',k:[V('2027-01-10T16:45+08:00','2027-01-10T17:20+08:00','PEN','LGK','aayu'),S('tree','2027-01-10','2027-01-13',3,'LGK')]},
+ S('aayu','2027-01-07','2027-01-10',3,'PEN'),
+ T('swiss','Swissôtel in Singapore annuleren','2027-01-09T00:00+08:00','2027-01-11T15:00+08:00','maandag 11 januari om 15 uur, daarna kost het een nacht','We slapen in Oasia. Kijk eerst of je de bevestiging van Oasia hebt. Annuleren kan via de bevestigingsmail van Swissôtel.',[])]},
+{id:'langkawi',t:'Langkawi',k:[V('2027-01-10T16:45+08:00','2027-01-10T17:20+08:00','PEN','LGK','aayu'),S('tree','2027-01-10','2027-01-13',3,'LGK'),
+ T('sgac','Aankomstkaart Singapore invullen','2027-01-11T00:00+08:00','2027-01-13T14:25+08:00','voor de landing in Singapore op woensdag 13 januari','Gratis, voor elke reiziger. Eén aanvraag kan voor een groep tot 10 personen.',[['Naar de aankomstkaart','https://eservices.ica.gov.sg/arrivalcard']])]},
 {id:'singapore',t:'Singapore',k:[V('2027-01-13T12:40+08:00','2027-01-13T14:25+08:00','LGK','SIN','tree'),S('oasia','2027-01-13','2027-01-15',2,'SIN')]},
 {id:'terug',t:'Terugreis',k:[V('2027-01-15T23:55+08:00','2027-01-16T06:50+01:00','SIN','BRU','oasia')]}];
 
@@ -95,13 +105,17 @@ const hf=s=>s[0].toUpperCase()+s.slice(1);
 const uur=s=>s.slice(11,16).replace(':','.').replace(/^0/,'');
 const $=s=>document.querySelector(s);
 const knop=([t,u],i)=>u.startsWith('kopie:')?`<button type="button" data-kopie="${u.slice(6)}">${t}</button>`:`<a ${i?'':'class="hoofd" '}href="${u.replace(/&/g,'&amp;')}"${u.startsWith('tel:')?'':' target="_blank" rel="noopener noreferrer"'}>${t}</a>`;
-const knoppen=k=>`<div class="kn">${kn(k).map(knop).join('')}</div>`;
+// Afgevinkte taken blijven bewaard op dit toestel.
+const bewaard=()=>{try{return JSON.parse(localStorage.getItem('klaar'))||{}}catch{return {}}};
+let af=bewaard();
+const knoppen=k=>`<div class="kn">${kn(k).map(knop).join('')}${k.s==='taak'?`<button type="button" data-taak="${k.id}" aria-pressed="false">Klaar</button>`:''}</div>`;
 function kn(k){
  if(k.kn)return k.kn;
  if(k.s==='vlucht')return [...(k.vanaf?[[`Route naar de luchthaven (±&nbsp;${MIN[k.uit]}&nbsp;min)`,RT(L[k.uit][1],H[k.vanaf].maps)]]:[]),[`Luchthaven ${L[k.uit][0]} in Maps`,M(L[k.uit][1])]];
  const h=k.h;return [['Open in Maps',M(h.maps)],...(k.lh?[[`Route vanaf de luchthaven (±&nbsp;${MIN[k.lh]}&nbsp;min)`,RT(h.maps,L[k.lh][1])]]:[]),[`Bel ${h.tel}`,'tel:'+h.tel.replace(/[^+\d]/g,'')],['Kopieer adres','kopie:'+(h.kopie||h.adres)],...(h.link?[['Airbnb',h.link]]:[])];
 }
 const toon={
+ taak:k=>`<p class="dag">Te doen vanaf ${lang(k.a)}</p><h3>${k.naam}</h3><p>Klaar ${k.tot.startsWith('voor')?'':'voor '}${k.tot}</p><p class="let">${k.let}</p>`,
  vlucht:k=>`<p class="dag">${hf(lang(k.a))}</p><div class="van"><b>${k.uit}</b><i></i><b>${k.aan}</b><span>${uur(k.a)}<small>${L[k.uit][0]}</small></span><span>${uur(k.b)}<small>${L[k.aan][0]}</small></span></div>${[k.let,d(k.a)[2]!==d(k.b)[2]&&`Aankomst op ${lang(k.b)}.`].filter(Boolean).length?`<p class="let">${[k.let,d(k.a)[2]!==d(k.b)[2]&&`Aankomst op ${lang(k.b)}.`].filter(Boolean).join(' ')}</p>`:''}`,
  rit:k=>`<p class="dag">${hf(lang(k.a))}</p><h3>${k.naam}</h3><p class="let">${k.let}</p>`,
  afspraak:k=>`<p class="dag">${hf(lang(k.a))} om ${uur(k.a)} uur</p><h3>${k.naam}</h3><p>${k.plek}</p><address>${k.adres}</address><p class="let">${k.let}</p>`,
@@ -111,20 +125,30 @@ $('main').innerHTML=R.map(r=>`<section id="${r.id}"><h2>${r.t}</h2>${r.k.map(k=>
  alle.push({k,r,id,begin:new Date(k.s==='slaap'?k.a+'T12:00'+z:k.a),eind:new Date(k.s==='slaap'?k.b+'T12:00'+z:k.b)});
  return `<article id="${id}" class="${k.s}">${toon[k.s](k)}${knoppen(k)}</article>`}).join('')}</section>`).join('');
 $('nav').innerHTML=R.map(r=>`<a href="#${r.id}">${r.t}</a>`).join('');
-$('.dagen').innerHTML=alle.map(x=>{const k=x.k;return `<li><a href="#${x.id}"><span>${kort(k.a)}</span><span>${k.s==='vlucht'?`<b>${uur(k.a)}</b> vlucht naar ${L[k.aan][0]}`:k.s==='slaap'?`Slapen: ${k.h.naam}, ${k.n} nachten`:k.s==='afspraak'?`<b>${uur(k.a)}</b> ${k.naam}`:k.naam}</span></a></li>`}).join('')+`<li><a href="#terug"><span>${kort('2027-01-16')}</span><span><b>6.50</b> thuis in Brussel</span></a></li>`;
+$('.dagen').innerHTML=alle.map(x=>{const k=x.k;return `<li><a href="#${x.id}"><span>${kort(k.a)}</span><span>${k.s==='vlucht'?`<b>${uur(k.a)}</b> vlucht naar ${L[k.aan][0]}`:k.s==='slaap'?`Slapen: ${k.h.naam}, ${k.n} nachten`:k.s==='afspraak'?`<b>${uur(k.a)}</b> ${k.naam}`:k.s==='taak'?`<span data-regel="${k.id}">Te doen: ${k.naam}</span>`:k.naam}</span></a></li>`}).join('')+`<li><a href="#terug"><span>${kort('2027-01-16')}</span><span><b>6.50</b> thuis in Brussel</span></a></li>`;
 
 // Bovenaan: wat binnen 24 uur gebeurt, anders waar we slapen, anders het volgende.
 const p=new URLSearchParams(location.search).get('nu'),nu=p?new Date(p):new Date();
 function nuTonen(nu){
  alle.forEach(x=>{const e=$('#'+x.id);e.classList.toggle('voorbij',x.eind<nu);e.classList.remove('nu')});
- const o=alle.filter(x=>x.eind>=nu);
+ const o=alle.filter(x=>x.eind>=nu&&x.k.s!=='taak');
  const x=o.filter(x=>x.k.s!=='slaap'&&x.begin-nu<864e5).sort((a,b)=>a.begin-b.begin)[0]||o.find(x=>x.k.s==='slaap'&&x.begin<=nu)||o[0];
  if(!x){$('#straks').innerHTML='<h1>We zijn weer thuis</h1><p>Wat een reis!</p>';return}
  $('#'+x.id).classList.add('nu');const k=x.k,bezig=x.begin<=nu;
  const h=k.s==='vlucht'?[`${hf(lang(k.a))} om ${uur(k.a)} uur`,`Vlucht naar ${L[k.aan][0]}`,`Vertrek in ${L[k.uit][0]}`]:k.s==='slaap'?[bezig?'Hier slapen we nu':hf(lang(k.a)),k.h.naam,k.h.adres]:k.s==='afspraak'?[`${hf(lang(k.a))} om ${uur(k.a)} uur`,k.naam,k.plek]:[hf(lang(k.a)),k.naam,''];
  $('#straks').innerHTML=`<p>${h[0]}</p><h1>${h[1]}</h1><p>${h[2]}</p>${knoppen(k)}`;
+ taken(nu);
+}
+function taken(nu){
+ const t=alle.filter(x=>x.k.s==='taak');
+ t.forEach(x=>{const j=!!af[x.k.id],e=$('#'+x.id),b=e.querySelector('[data-taak]');e.classList.toggle('klaar',j);b.textContent=j?'Toch niet klaar':'Klaar';b.setAttribute('aria-pressed',j);$(`[data-regel="${x.k.id}"]`).classList.toggle('af',j)});
+ const open=t.filter(x=>!af[x.k.id]&&x.begin<=nu&&x.eind>nu);
+ if(open.length)$('#straks').insertAdjacentHTML('beforeend',`<div class="doen"><p>Nu te doen</p>${open.map(x=>`<a href="#${x.id}">${x.k.naam}</a>`).join('')}</div>`);
 }
 nuTonen(nu);if(!p){setInterval(()=>nuTonen(new Date()),6e4)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-taak]');if(!b)return;
+ af=bewaard();af[b.dataset.taak]=!af[b.dataset.taak];try{localStorage.setItem('klaar',JSON.stringify(af))}catch{}
+ nuTonen(p?new Date(p):new Date())});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-kopie]');if(!b)return;const t=b.textContent;
  try{await navigator.clipboard.writeText(b.dataset.kopie);b.textContent='Gekopieerd'}catch{b.textContent='Houd het adres ingedrukt'}
  setTimeout(()=>b.textContent=t,1800)});
