@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Ons reisplan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--o:#f2613f;--p:#2b0f1c;--g:#ffd35c;color-scheme:light}
+*{box-sizing:border-box;min-width:0;margin:0}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{background:var(--o);color:var(--p);font:17px/1.5 'Nunito Sans','Avenir Next',system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;font-weight:900;text-wrap:balance}
+a{color:inherit}a:focus-visible,summary:focus-visible{outline:3px solid var(--g);outline-offset:3px;border-radius:6px}
+header{position:relative;height:min(74vh,720px);min-height:460px;background:url(beelden/boot.jpg) 50% 72%/cover}
+.straks{position:absolute;left:max(5vw,16px);bottom:-36px;width:min(460px,100% - max(10vw,32px));background:var(--g);border-radius:18px;padding:18px 22px}
+.straks h1{font-size:clamp(30px,5vw,42px);margin:2px 0 6px}
+nav{position:sticky;top:0;z-index:2;background:var(--p);margin-top:68px;overflow-x:auto;display:flex;padding:0 max(5vw - 14px,2px)}
+nav a{flex:none;color:#fff;text-decoration:none;font-weight:800;padding:12px 14px;min-height:48px}
+nav a.nu{color:var(--g)}
+section{padding:44px max(5vw,16px) 12px;max-width:1240px;margin:auto}
+section:last-of-type{padding-bottom:56px}
+h2{font-size:clamp(34px,5vw,52px);color:#fff;margin-bottom:18px}
+.kol{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 28px;align-items:start}
+.kaart{background:#fff;border-radius:18px;display:grid;grid-template-columns:minmax(0,1fr) 104px;margin-bottom:14px;position:relative}
+.kaart>div{padding:16px 18px}
+.strook{border-left:2px dashed var(--o);display:grid;align-content:center;text-align:center;line-height:1.2;padding-inline:6px!important}
+.strook b{font-size:32px;font-weight:900;line-height:1.05}
+.van{display:flex;align-items:center;font-size:clamp(30px,8vw,38px);font-weight:900;line-height:1.1}
+.van i{flex:1;border-top:2px solid var(--p);margin:0 14px}
+.uur{display:flex;justify-content:space-between;font-weight:800;gap:12px}
+.uur span+span{text-align:right}.uur small{display:block;font-weight:400;font-size:15px;line-height:1.3}
+.extra{font-size:15px;margin-top:8px}
+.slaap{background:var(--p);color:#fff;overflow:hidden}
+.slaap img{grid-column:1/-1;width:100%;aspect-ratio:16/10;object-fit:cover;display:block}
+.slaap h3{font-size:23px;margin-bottom:4px}
+.nu.kaart{box-shadow:0 0 0 5px var(--g)}
+.voorbij{opacity:.55}
+details{background:#ffe9d9;border-radius:18px;padding:0 18px;margin-bottom:14px}
+summary{cursor:pointer;font-weight:900;font-size:20px;padding:14px 0;min-height:48px}
+details li{border-top:1px solid #2b0f1c40;padding:12px 0}
+details ul{list-style:none;padding:0}
+details h3{font-size:18px;line-height:1.25;margin-bottom:3px}
+details p{font-size:16px;line-height:1.45}
+.boek{display:inline-block;background:var(--p);color:var(--g);font-weight:800;font-size:14px;border-radius:6px;padding:1px 8px;margin-bottom:5px}
+@media(max-width:760px){.kol{grid-template-columns:minmax(0,1fr)}header{background-position:50% 80%}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media print{nav{display:none}.kaart,details{break-inside:avoid}}
+</style></head><body>
+<header role="img" aria-label="Vier kinderen in een kleurrijke longtailboot"></header>
+<div id="straks"></div>
+<nav aria-label="Delen van de reis"></nav>
+<main></main>
+<noscript><p style="padding:20px">Zet JavaScript aan om het reisplan te zien.</p></noscript>
+<script>
+{
+// Alle uren zijn plaatselijke tijd; de zone staat in van/tot zodat "eerstvolgende" overal klopt.
+const V=(a,b,uit,aan,van,naar,nr='')=>({s:'vlucht',a,b,uit,aan,van,naar,nr});
+const H=(naam,a,b,n,extra,img,alt)=>({s:'slaap',naam,a,b,n,extra,img,alt});
+const T=(naam,dag,extra)=>({s:'rit',naam,dag,extra});
+// activiteit: [met kinderen?, titel, wanneer, aandachtspunt, linktekst, url, status]
+const R=[
+{id:'heen',t:'Heenreis',k:[
+ V('2026-12-28T11:20+01:00','2026-12-29T06:55+08:00','BRU','SIN','Brussel','Singapore','SQ 303'),
+ V('2026-12-29T09:00+08:00','2026-12-29T10:05+07:00','SIN','HKT','Singapore','Phuket','SQ 728')]},
+{id:'koh-yao-yai',t:'Koh Yao Yai',k:[T('Transfer naar Koh Yao Yai','2026-12-29','Ongeveer 1,5 uur, met de auto'),
+ H('Koh Yao Yai Village','2026-12-29','2027-01-03',5,'','koh-yao-yai','Vier kinderen op het strand')],
+ d:[[1,'Met een privé-longtail door de baai van Phang Nga','Overdag','Picknick op een leeg strand. Eigen zwemvestjes meenemen. Nog geen aanbieder gezocht.'],
+ [1,'Neushoornvogels zoeken','Overdag','','Anantara over Koh Yao Yai','https://www.anantara.com/en/blog/discover-the-secrets-of-koh-yao-yai-one-of-thailand-last-unspoiled-islands'],
+ [0,'Kajakken met gids langs kliffen en zeegrotten','Zonsopgang','Nog geen aanbieder gezocht.']]},
+{id:'krabi',t:'Krabi',k:[T('Transfer naar Ao Nang','2027-01-03','Ongeveer 1,5 uur, met de auto'),
+ H("Villa met 2 jacuzzi's, Ao Nang",'2027-01-03','2027-01-07',4,'','krabi','Kinderen tussen vissen en schildpadden')],
+ d:[[1,'Zwemmen tussen lichtgevend plankton','Avond van 4, 5 of 6 januari: bijna nieuwe maan, dus heel donker','De leeftijdsgrens verschilt per aanbieder; één raadt het af tot en met 3 jaar. Met de 3-jarigen best een privéboot en eigen zwemvestjes. Kijken vanuit de boot kan ook.','Civitatis','https://www.civitatis.com/en/krabi/bioluminescent-plankton-tour/','Eerst boeken'],
+ [1,'Olifanten volgen in de jungle bij Following Giants','Halve dag, ophaling rond 7.30 uur volgens een blog','Zonder rijden of wassen. Minimumleeftijd navragen voor de 3-jarigen. Stappen door modder. Boek de locatie Krabi, niet Koh Lanta.','Blog over Following Giants','https://tinboxtraveller.co.uk/?p=24555','Eerst boeken'],
+ [0,'Rotsklimmen boven zee in Railay','Halve dag','De 5-jarigen kunnen misschien mee: sommige aanbieders aanvaarden kinderen vanaf 5 jaar, met een volwassene.','Pelago','https://pelago.com/en/activity/p1oet6gmb-beginner-s-half-day-rock-climbing-tours-at-railay-beach-krabi-krabi','Eerst boeken'],
+ [0,'Eerste duik bij Koh Phi Phi','Ten laatste op 5 januari, want op 7 januari vliegen we','Minimum 10 jaar. Minstens 18 uur tussen de laatste duik en een vlucht.','PADI','https://travel.padi.com/dive-course/krabi/discover-scuba-diving-phi-phi-islands-8246']]},
+{id:'penang',t:'Penang',k:[V('2027-01-07T11:50+07:00','2027-01-07T14:20+08:00','KBV','KUL','Krabi','Kuala Lumpur'),
+ V('2027-01-07T16:30+08:00','2027-01-07T17:30+08:00','KUL','PEN','Kuala Lumpur','Penang'),
+ H('Auju Homes','2027-01-07','2027-01-10',3,'','penang','Kind in de jungle met waterval en neushoornvogel')],
+ d:[[1,'Boomkruinwandeling in The Habitat op Penang Hill','Overdag','Waarschijnlijk leuker dan ESCAPE voor de 3-jarigen.','The Habitat','https://thehabitat.my/'],
+ [1,'Avonturenpark ESCAPE','Hele dag','Veel kan vanaf 4 jaar; sommige attracties vragen 1,20 m of 40 kg.','Gids over ESCAPE','https://thebackpackingfamily.com/the-escape-theme-park-in-penang/'],
+ [0,'The Habitat by night','Avond','Openingsdagen navragen: de info dateert van 2025.','Marriott over The Habitat','https://activities.marriott.com/asia/malaysia/george-town/activities/malaysia_penang_habitat-X8LZUD'],
+ [0,'Streetfood in George Town','Avond','Nog geen adressen gezocht.']]},
+{id:'langkawi',t:'Langkawi',k:[V('2027-01-10T16:45+08:00','2027-01-10T17:20+08:00','PEN','LGK','Penang','Langkawi'),
+ H('Temple Tree Resort','2027-01-10','2027-01-13',3,'Pantai Cenang','langkawi','Arend in de avondlucht')],
+ d:[[1,'Kabelbaan en SkyBridge','Overdag','Kan een halve dag dicht zijn voor onderhoud, vaak op woensdag: kijk vooraf de kalender na.','KKday','https://www.kkday.com/en/product/23694-langkawi-skycab-cable-car-ticket'],
+ [1,'Met de boot door de mangrove','Overdag','Nog geen aanbieder gezocht.'],
+ [0,"Avondtocht op Gunung Raya naar colugo's",'Vanaf de schemering, ongeveer 2 uur',"Colugo's zijn zoogdieren die tussen de bomen zweven. Aanbieders spreken elkaar tegen: vanaf 4 of vanaf 10 jaar.",'Musement','https://www.musement.com/us/langkawi/langkawi-rainforest-guided-tour-after-dark-403609']]},
+{id:'singapore',t:'Singapore',k:[V('2027-01-13T12:40+08:00','2027-01-13T14:25+08:00','LGK','SIN','Langkawi','Singapore'),
+ H('Oasia Hotel Downtown','2027-01-13','2027-01-15',2,'Kamers met tussendeur aangevraagd','singapore','De superbomen van Singapore')],
+ d:[[1,'Night Safari','Elke avond vanaf 18 uur; de tram start om 19 uur','Kies vooraf een tijdslot.','Night Safari','https://www.mandai.com/en/night-safari.html','Daarna boeken'],
+ [0,'Wild Cavern: klauteren en abseilen in het donker','Elke dag om 13, 14, 15 of 16 uur','Duurt 2 uur, S$45. Minimum 1,35 m en 20 kg.','Wild Cavern Adventure','https://www.mandai.com/en/see-and-do/black-adventures/rainforest-wild-asia/wild-cavern-adventure.html']]},
+{id:'terug',t:'Terugreis',k:[V('2027-01-15T23:55+08:00','2027-01-16T06:50+01:00','SIN','BRU','Singapore','Brussel')]}];
+
+const M=['januari','februari','maart','april','mei','juni','juli','augustus','september','oktober','november','december'];
+const D=['zondag','maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag'];
+const deel=s=>s.slice(0,10).split('-').map(Number);
+const dag=s=>D[new Date(Date.UTC(deel(s)[0],deel(s)[1]-1,deel(s)[2])).getUTCDay()];
+const lang=s=>`${dag(s)} ${deel(s)[2]} ${M[deel(s)[1]-1]}`;
+const uur=s=>s.slice(11,16).replace(':','.').replace(/^0/,'');
+const $=s=>document.querySelector(s);
+const strook=s=>`<div class="strook"><span>${dag(s)}</span><b>${deel(s)[2]}</b><span>${M[deel(s)[1]-1]}</span></div>`;
+const toon={
+ vlucht:k=>`<div><div class="van">${k.uit}<i></i>${k.aan}</div><div class="uur"><span>${uur(k.a)}<small>${k.van}</small></span><span>${uur(k.b)}<small>${k.naar}</small></span></div>${k.nr||deel(k.a)[2]!==deel(k.b)[2]?`<p class="extra">${[k.nr&&'Vlucht '+k.nr,deel(k.a)[2]!==deel(k.b)[2]&&'aankomst op '+lang(k.b)].filter(Boolean).join(', ')}</p>`:''}</div>${strook(k.a)}`,
+ rit:k=>`<div><h3>${k.naam}</h3><p class="extra">${k.extra}</p></div>${strook(k.dag)}`,
+ slaap:k=>`<img src="beelden/${k.img}.jpg" alt="${k.alt}"><div><h3>${k.naam}</h3><p>Van ${lang(k.a)} tot ${lang(k.b)}</p>${k.extra?`<p class="extra">${k.extra}</p>`:''}</div><div class="strook"><b>${k.n}</b><span>nachten</span></div>`};
+const act=(d,m)=>{const l=d.filter(x=>x[0]===m);return l.length?`<details open><summary>${m?'Met de kinderen':'Zonder de kinderen'}</summary><ul>${l.map(x=>`<li>${x[6]?`<span class="boek">${x[6]}</span>`:''}<h3>${x[1]}</h3><p>${x[2]}. ${x[3]||''}</p>${x[5]?`<p><a href="${x[5]}" target="_blank" rel="noopener noreferrer">${x[4]}</a></p>`:''}</li>`).join('')}</ul></details>`:''};
+const rijen=k=>k.map(x=>`<article class="kaart ${x.s}">${toon[x.s](x)}</article>`);
+$('main').innerHTML=R.map(r=>{const k=rijen(r.k);
+ return `<section id="${r.id}"><h2>${r.t}</h2><div class="kol">${r.d?`<div>${k.join('')}</div><div>${act(r.d,1)}${act(r.d,0)}</div>`:k.join('')}</div></section>`}).join('');
+$('nav').innerHTML=R.map(r=>`<a href="#${r.id}">${r.t}</a>`).join('');
+
+// Einde van elke stap; ritten hebben geen uur in de sheet en tellen tot het einde van die dag.
+const nu=new URLSearchParams(location.search).get('nu')?new Date(new URLSearchParams(location.search).get('nu')):new Date();
+const Z=id=>['koh-yao-yai','krabi'].includes(id)?'+07:00':'+08:00';
+const alle=R.flatMap(r=>r.k.map(k=>({k,r,begin:new Date(k.s==='vlucht'?k.a:(k.dag||k.a)+'T00:00'+Z(r.id)),eind:new Date(k.s==='vlucht'?k.b:k.s==='rit'?k.dag+'T23:59'+Z(r.id):k.b+'T11:00'+Z(r.id))})));
+const kaarten=[...document.querySelectorAll('.kaart')];
+alle.forEach((x,i)=>kaarten[i].classList.toggle('voorbij',x.eind<nu));
+const open=alle.filter(x=>x.eind>=nu);
+const x=open.find(x=>x.k.s==='vlucht'&&x.begin-nu<864e5)||open.find(x=>x.k.s==='slaap'&&x.begin<=nu)||open[0];
+let h;
+if(x){kaarten[alle.indexOf(x)].classList.add('nu');$(`nav a[href="#${x.r.id}"]`).classList.add('nu');
+ const k=x.k,bezig=x.begin<=nu;
+ h=k.s==='vlucht'?[lang(k.a),`${bezig?'We vliegen nu':'We vliegen'} naar ${k.naar}`,`Vertrek om ${uur(k.a)} uur in ${k.van}`]
+  :k.s==='slaap'?[bezig?'We zijn nu in':lang(k.a),x.r.t,`${k.naam}, tot ${lang(k.b)}`]:[lang(k.dag),k.naam,k.extra];
+}else h=['28 december tot 16 januari','We zijn weer thuis','Wat een reis!'];
+const s=$('#straks');s.className='straks';s.innerHTML=`<p>${h[0][0].toUpperCase()+h[0].slice(1)}</p><h1>${h[1]}</h1><p>${h[2]}</p>`;$('header').append(s);
+}
+</script></body></html>
