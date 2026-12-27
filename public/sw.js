@@ -1,5 +1,5 @@
 // Eerst het net, anders de bewaarde kopie: zo werkt het reisplan ook zonder internet.
-const CACHE = "reisplan-6"
+const CACHE = "reisplan-7"
 
 // Bewaar bij het eerste bezoek meteen alles: de pagina en de bestanden waarnaar ze (en haar css) verwijst.
 async function bewaarAlles() {

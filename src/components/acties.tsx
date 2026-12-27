@@ -1,4 +1,3 @@
-import type { ReactNode } from "react"
 import { CopyIcon, ExternalLinkIcon, MapPinIcon, PhoneIcon, RouteIcon } from "lucide-react"
 import { toast } from "sonner"
 
@@ -18,16 +17,22 @@ async function kopieer(tekst: string) {
     await navigator.clipboard.writeText(tekst)
     toast.success("Adres gekopieerd", { description: tekst })
   } catch {
-    toast.error("Kopiëren lukt niet", { description: "Houd het adres ingedrukt om het te kopiëren." })
+    toast.error("Kopiëren lukt niet", { description: `Neem het zelf over: ${tekst}` })
   }
 }
 
-export function Acties({ acties, children }: { acties: Actie[]; children?: ReactNode }) {
+/** De eerste knop is de hoofdknop, behalve met `rustig`. */
+export function Acties({ acties, rustig }: { acties: Actie[]; rustig?: boolean }) {
+  if (!acties.length) return null
   return (
     <div className="flex flex-wrap gap-2">
       {acties.map(({ label, soort, waarde }, i) => {
         const Icoon = iconen[soort]
-        const stijl = { variant: i === 0 ? "default" : "outline", size: "touch", className: "h-auto flex-auto shrink" } as const
+        const stijl = {
+          variant: i === 0 && !rustig ? "default" : "outline",
+          size: "touch",
+          className: "h-auto flex-auto shrink",
+        } as const
         return soort === "kopieer" ? (
           <Button key={label} {...stijl} onClick={() => kopieer(waarde)}>
             <Icoon /> {label}
@@ -40,7 +45,6 @@ export function Acties({ acties, children }: { acties: Actie[]; children?: React
           </Button>
         )
       })}
-      {children}
     </div>
   )
 }

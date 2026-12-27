@@ -24,7 +24,7 @@ export type Hotel = {
   tel: string
   incheck: string
   uitcheck: string
-  let?: string
+  extra?: string
   airbnb?: string
 }
 
@@ -47,7 +47,7 @@ const hotels = {
     tel: "+66 62 942 6242",
     incheck: "tussen 14.00 en 23.00",
     uitcheck: "11.00",
-    let: vergelijk,
+    extra: vergelijk,
     airbnb: "https://www.airbnb.be/rooms/629175496492349062",
   },
   aayu: {
@@ -57,7 +57,7 @@ const hotels = {
     tel: "+60 12-422 2683",
     incheck: "vanaf 15.00",
     uitcheck: "11.00",
-    let: vergelijk,
+    extra: vergelijk,
     airbnb: "https://www.airbnb.be/rooms/940250774706486414",
   },
   templeTree: {
@@ -75,7 +75,7 @@ const hotels = {
     tel: "+65 6812 6900",
     incheck: "vanaf 15.00",
     uitcheck: "12.00",
-    let: "Metro: Tanjong Pagar (EW15). Kamers met tussendeur zijn aangevraagd.",
+    extra: "Metro: Tanjong Pagar (EW15). Kamers met tussendeur zijn aangevraagd.",
   },
 } satisfies Record<string, Hotel>
 
@@ -86,14 +86,25 @@ export type Actie = {
   waarde: string
 }
 
-type Basis = { id: string; van: string; tot: string; let?: string; acties: Actie[] }
-export type Vlucht = Basis & { soort: "vlucht"; uit: LuchthavenCode; aan: LuchthavenCode }
-export type Verblijf = Basis & { soort: "verblijf"; hotel: Hotel; nachten: number }
-export type Rit = Basis & { soort: "rit"; naam: string }
-export type Afspraak = Basis & { soort: "afspraak"; naam: string; plek: string; adres: string }
+export type Stap = {
+  id: string
+  soort: "vertrek" | "vlucht" | "rit" | "afspraak" | "uitchecken" | "hotel" | "thuis"
+  van: string
+  /** Tot dan is dit de huidige stap. */
+  tot: string
+  /** Uur dat groot getoond wordt; leeg als het uur niet telt of nog niet gekend is. */
+  uur?: string
+  titel: string
+  kort: string[]
+  /** Meteen zichtbaar; de rest zit achter "Meer". */
+  acties: Actie[]
+  meer: { tekst: string[]; acties: Actie[] }
+}
+
 /** `van` = vanaf dan kan het, `tot` = dan moet het klaar zijn. De id bewaart ook het vinkje: niet wijzigen. */
-export type Taak = Basis & { soort: "taak"; naam: string; klaar: string }
-export type Stap = Vlucht | Verblijf | Rit | Afspraak | Taak
+export type Taak = { id: string; naam: string; van: string; tot: string; klaar: string; uitleg: string; acties: Actie[] }
+
+export type Dag = { datum: string; zone: string; titel: string; plaats: string; vrij: boolean; stappen: Stap[] }
 
 const kaart = (label: string, plek: string): Actie => ({
   label,
@@ -105,238 +116,331 @@ const route = (label: string, naar: string, vanaf?: string): Actie => ({
   soort: "route",
   waarde: `https://www.google.com/maps/dir/?api=1${vanaf ? `&origin=${encodeURIComponent(vanaf)}` : ""}&destination=${encodeURIComponent(naar)}&travelmode=driving`,
 })
-const bel = (label: string, tel: string): Actie => ({
-  label,
-  soort: "bel",
-  waarde: `tel:${tel.replace(/[^+\d]/g, "")}`,
-})
+const bel = (label: string, tel: string): Actie => ({ label, soort: "bel", waarde: `tel:${tel.replace(/[^+\d]/g, "")}` })
+const link = (label: string, waarde: string): Actie => ({ label, soort: "link", waarde })
 const minuten = (n: number) => `(±\u00a0${n}\u00a0min)`
 
-function vlucht(van: string, tot: string, uit: LuchthavenCode, aan: LuchthavenCode, opties: { vanaf?: Hotel; let?: string } = {}): Vlucht {
-  const { stad, maps, minuten: rijtijd } = luchthavens[uit]
+// Datums en uren lezen we uit de tekst zelf, zodat ze niet verschuiven met de tijdzone van het toestel.
+const MINUUT = 60_000
+const DAG = 24 * 60 * MINUUT
+const MAANDEN = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"]
+const DAGEN = ["zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"]
+const weekdag = (iso: string) => DAGEN[new Date(`${iso.slice(0, 10)}T00:00Z`).getUTCDay()]
+export const datum = (iso: string) => `${weekdag(iso)} ${+iso.slice(8, 10)} ${MAANDEN[+iso.slice(5, 7) - 1]}`
+export const korteDatum = (iso: string) => `${weekdag(iso).slice(0, 2)} ${+iso.slice(8, 10)}/${+iso.slice(5, 7)}`
+export const uur = (iso: string) => iso.slice(11, 16).replace(":", ".").replace(/^0/, "")
+export const hoofdletter = (s: string) => s[0].toUpperCase() + s.slice(1)
+const tijd = (iso: string) => new Date(iso).getTime()
+/** Plaatselijke datum en tijd in een zone als "+07:00". */
+export function inZone(ms: number, zone: string) {
+  const [u, m] = zone.slice(1).split(":").map(Number)
+  const verschil = (zone[0] === "-" ? -1 : 1) * (u * 60 + m) * MINUUT
+  return new Date(ms + verschil).toISOString().slice(0, 16) + zone
+}
+const volgendeDatum = (d: string) => new Date(tijd(`${d}T00:00Z`) + DAG).toISOString().slice(0, 10)
+
+function vlucht(van: string, tot: string, uit: LuchthavenCode, aan: LuchthavenCode, kort: string[] = []): Stap {
+  const { stad, maps } = luchthavens[uit]
+  const andereDag = van.slice(0, 10) !== tot.slice(0, 10)
   return {
     id: `vlucht-${uit}-${aan}`.toLowerCase(),
     soort: "vlucht",
     van,
     tot,
-    uit,
-    aan,
-    let: opties.let,
-    acties: [
-      ...(opties.vanaf ? [route(`Route naar de luchthaven ${minuten(rijtijd!)}`, maps, opties.vanaf.maps)] : []),
-      kaart(`Luchthaven ${stad} in Maps`, maps),
-    ],
+    uur: uur(van),
+    titel: `Vlucht naar ${luchthavens[aan].stad}`,
+    kort: [`${uit} naar ${aan}, landing ${andereDag ? `${datum(tot)} ` : ""}om ${uur(tot)}`, ...kort],
+    acties: [],
+    meer: { tekst: [], acties: [kaart(`Luchthaven ${stad} in Maps`, maps)] },
   }
 }
 
-/** Voor de aanduiding "nu" telt een verblijf van 12 uur op de eerste tot 12 uur op de laatste dag. */
-function verblijf(hotel: Hotel, zone: string, van: string, tot: string, nachten: number, luchthaven?: LuchthavenCode): Verblijf {
-  const lh = luchthaven && luchthavens[luchthaven]
+/** Vertrekuur = vlucht min de marge op de luchthaven min de rijtijd, afgerond naar vroeger per 5 minuten. */
+function vertrekNaar(vluchtVan: string, uit: LuchthavenCode, margeUren: number, titel: string, hotel: Hotel): Stap {
+  const { stad, maps, minuten: rijtijd } = luchthavens[uit]
+  const zone = vluchtVan.slice(16)
+  const aankomst = tijd(vluchtVan) - margeUren * 60 * MINUUT
+  const van = inZone(Math.floor((aankomst - rijtijd! * MINUUT) / (5 * MINUUT)) * 5 * MINUUT, zone)
   return {
-    id: `verblijf-${van}`,
-    soort: "verblijf",
-    van: `${van}T12:00${zone}`,
-    tot: `${tot}T12:00${zone}`,
-    hotel,
-    nachten,
-    let: hotel.let,
+    id: `vertrek-${uit}`.toLowerCase(),
+    soort: "vertrek",
+    van,
+    tot: inZone(aankomst, zone),
+    uur: uur(van),
+    titel,
+    kort: [],
+    acties: [route("Route naar de luchthaven", maps, hotel.maps)],
+    meer: {
+      tekst: [`Ongeveer ${rijtijd} minuten rijden, zonder files. Dan zijn jullie ${margeUren} uur voor de vlucht op de luchthaven.`],
+      acties: [kaart(`Luchthaven ${stad} in Maps`, maps)],
+    },
+  }
+}
+
+function hotelActies(hotel: Hotel): Pick<Stap, "acties"> {
+  return {
     acties: [
       kaart("Open in Maps", hotel.maps),
-      ...(lh ? [route(`Route vanaf de luchthaven ${minuten(lh.minuten!)}`, hotel.maps, lh.maps)] : []),
-      bel(`Bel ${hotel.tel}`, hotel.tel),
       { label: "Kopieer adres", soort: "kopieer", waarde: hotel.adresLokaal ?? hotel.adres },
-      ...(hotel.airbnb ? [{ label: "Airbnb", soort: "link", waarde: hotel.airbnb } as const] : []),
     ],
   }
 }
 
-export const delen: { id: string; titel: string; stappen: Stap[] }[] = [
+function uitchecken(dag: string, zone: string, hotel: Hotel): Stap {
+  const tot = `${dag}T${hotel.uitcheck.replace(".", ":")}${zone}`
+  return {
+    id: `uitchecken-${dag}`,
+    soort: "uitchecken",
+    van: tot,
+    tot,
+    uur: uur(tot),
+    titel: "Ten laatste uitchecken",
+    kort: [hotel.naam],
+    acties: [],
+    meer: { tekst: [], acties: [bel("Bel het hotel", hotel.tel), ...hotelActies(hotel).acties] },
+  }
+}
+
+type Verblijf = { hotel: Hotel; plaats: string; zone: string; van: string; tot: string; luchthaven?: LuchthavenCode }
+const verblijven: Verblijf[] = [
+  { hotel: hotels.kohYaoYai, plaats: "Koh Yao Yai", zone: "+07:00", van: "2026-12-29", tot: "2027-01-03" },
+  { hotel: hotels.villa, plaats: "Krabi", zone: "+07:00", van: "2027-01-03", tot: "2027-01-07" },
+  { hotel: hotels.aayu, plaats: "Penang", zone: "+08:00", van: "2027-01-07", tot: "2027-01-10", luchthaven: "PEN" },
+  { hotel: hotels.templeTree, plaats: "Langkawi", zone: "+08:00", van: "2027-01-10", tot: "2027-01-13", luchthaven: "LGK" },
+  { hotel: hotels.oasia, plaats: "Singapore", zone: "+08:00", van: "2027-01-13", tot: "2027-01-15", luchthaven: "SIN" },
+]
+
+function hotelStap(v: Verblijf, dag: string): Stap {
+  const { hotel, luchthaven } = v
+  const lh = luchthaven && luchthavens[luchthaven]
+  const aankomst = dag === v.van
+  return {
+    id: `hotel-${dag}`,
+    soort: "hotel",
+    van: `${dag}T00:00${v.zone}`,
+    tot: `${volgendeDatum(dag)}T00:00${v.zone}`,
+    titel: hotel.naam,
+    kort: aankomst ? [`Inchecken ${hotel.incheck} uur`] : [],
+    ...hotelActies(hotel),
+    meer: {
+      tekst: [
+        hotel.adres,
+        ...(hotel.adresLokaal ? [hotel.adresLokaal] : []),
+        `Inchecken op ${datum(v.van)}, ${hotel.incheck} uur. Uitchecken op ${datum(v.tot)}, voor ${hotel.uitcheck} uur.`,
+        ...(hotel.extra ? [hotel.extra] : []),
+      ],
+      acties: [
+        bel(`Bel ${hotel.tel}`, hotel.tel),
+        ...(lh ? [route(`Route vanaf de luchthaven ${minuten(lh.minuten!)}`, hotel.maps, lh.maps)] : []),
+        ...(hotel.airbnb ? [link("Airbnb", hotel.airbnb)] : []),
+      ],
+    },
+  }
+}
+
+/** Alles behalve de hotels, in volgorde. */
+const losseStappen: Stap[] = [
   {
-    id: "heen",
-    titel: "Heenreis",
-    stappen: [
-      {
-        id: "tdac",
-        soort: "taak",
-        naam: "Aankomstkaart Thailand invullen",
-        van: "2026-12-27T00:00+01:00",
-        tot: "2026-12-29T10:05+07:00",
-        klaar: "voor de landing in Phuket op dinsdag 29 december",
-        let: "Gratis, voor elke reiziger, ook de kinderen. Hou de paspoorten, vlucht SQ 728 en het adres van het hotel klaar.",
-        acties: [{ label: "Naar de aankomstkaart", soort: "link", waarde: "https://tdac.immigration.go.th" }],
-      },
-      {
-        id: "pas",
-        soort: "taak",
-        naam: "Boarding passes Singapore-Phuket ophalen",
-        van: "2026-12-27T00:00+01:00",
-        tot: "2026-12-29T09:00+08:00",
-        klaar: "voor vlucht SQ 728 op dinsdag 29 december",
-        let: "In de app van Singapore Airlines, of aan de balie in Zaventem.",
-        acties: [{ label: "Singapore Airlines", soort: "link", waarde: "https://www.singaporeair.com" }],
-      },
-      vlucht("2026-12-28T11:20+01:00", "2026-12-29T06:55+08:00", "BRU", "SIN", { let: "Vlucht SQ 303." }),
-      vlucht("2026-12-29T09:00+08:00", "2026-12-29T10:05+07:00", "SIN", "HKT", {
-        let: "Vlucht SQ 728, vertrek in terminal 2. Overstap van 2 uur 5.",
-      }),
-    ],
+    id: "vertrek-bru",
+    soort: "vertrek",
+    van: "2026-12-28T07:15+01:00",
+    tot: "2026-12-28T08:20+01:00",
+    uur: "7.15",
+    titel: "Vertrek naar Zaventem",
+    kort: ["Om 8.20 uur op de luchthaven"],
+    acties: [route("Route naar de luchthaven", luchthavens.BRU.maps)],
+    meer: { tekst: ["Dan zijn jullie 3 uur voor de vlucht op de luchthaven."], acties: [kaart("Luchthaven Brussel in Maps", luchthavens.BRU.maps)] },
+  },
+  vlucht("2026-12-28T11:20+01:00", "2026-12-29T06:55+08:00", "BRU", "SIN", ["SQ 303"]),
+  vlucht("2026-12-29T09:00+08:00", "2026-12-29T10:05+07:00", "SIN", "HKT", ["SQ 728, terminal 2", "Overstap van 2 uur 5"]),
+  {
+    id: "rit-koh-yao-yai",
+    soort: "rit",
+    van: "2026-12-29T10:05+07:00",
+    tot: "2026-12-29T15:00+07:00",
+    titel: "Transfer naar Koh Yao Yai",
+    kort: ["Eerst de auto, dan de boot", "Uur en ophaalpunt nog navragen"],
+    acties: [bel("Bel het hotel", hotels.kohYaoYai.tel)],
+    meer: {
+      tekst: ["Volgens boekingssites vertrekt de boot aan Ao Po Grand Marina. Vraag dat eerst na."],
+      acties: [route(`Route naar de steiger ${minuten(28)}`, "Ao Po Grand Marina Phuket", luchthavens.HKT.maps)],
+    },
   },
   {
-    id: "koh-yao-yai",
-    titel: "Koh Yao Yai",
-    stappen: [
-      {
-        id: "rit-koh-yao-yai",
-        soort: "rit",
-        naam: "Van Phuket naar Koh Yao Yai",
-        van: "2026-12-29T10:05+07:00",
-        tot: "2026-12-29T15:00+07:00",
-        let: "Met de auto naar de steiger, dan met de boot naar het eiland. Volgens boekingssites vertrekt de boot aan Ao Po Grand Marina: vraag steiger en uur na bij het hotel.",
-        acties: [
-          route(`Route naar de steiger ${minuten(28)}`, "Ao Po Grand Marina Phuket", luchthavens.HKT.maps),
-          bel("Bel het hotel", hotels.kohYaoYai.tel),
-        ],
-      },
-      verblijf(hotels.kohYaoYai, "+07:00", "2026-12-29", "2027-01-03", 5),
-      {
-        id: "batik",
-        soort: "afspraak",
-        naam: "Batikworkshop",
-        van: "2026-12-31T14:00+07:00",
-        tot: "2026-12-31T16:00+07:00",
-        plek: "Batik de Kohyao",
-        adres: "26/5 Ko Yao Yai, Ko Yao District, Phang Nga, Thailand",
-        let: "Afgesproken voor 8 personen.",
-        acties: [
-          kaart("Open in Maps", "Batik de Kohyao"),
-          route(`Route vanaf het hotel ${minuten(17)}`, "Batik de Kohyao", hotels.kohYaoYai.maps),
-          bel("Bel +66 90 709 7369", "+66 90 709 7369"),
-        ],
-      },
-    ],
+    id: "batik",
+    soort: "afspraak",
+    van: "2026-12-31T14:00+07:00",
+    tot: "2026-12-31T16:00+07:00",
+    uur: "14.00",
+    titel: "Batikworkshop",
+    kort: ["Batik de Kohyao, voor 8 personen"],
+    acties: [route(`Route vanaf het hotel ${minuten(17)}`, "Batik de Kohyao", hotels.kohYaoYai.maps)],
+    meer: {
+      tekst: ["26/5 Ko Yao Yai, Ko Yao District, Phang Nga, Thailand"],
+      acties: [bel("Bel +66 90 709 7369", "+66 90 709 7369"), kaart("Open in Maps", "Batik de Kohyao")],
+    },
   },
   {
-    id: "krabi",
-    titel: "Krabi",
-    stappen: [
-      {
-        id: "rit-krabi",
-        soort: "rit",
-        naam: "Van Koh Yao Yai naar Ao Nang",
-        van: "2027-01-03T00:00+07:00",
-        tot: "2027-01-03T15:00+07:00",
-        let: "Ongeveer 1,5 uur volgens onze planning. Vraag bij het hotel na waar en wanneer de boot naar Krabi vertrekt en waar hij aankomt.",
-        acties: [
-          route("Route naar de villa, van waar je bent", hotels.villa.maps),
-          bel("Bel het hotel", hotels.kohYaoYai.tel),
-        ],
-      },
-      verblijf(hotels.villa, "+07:00", "2027-01-03", "2027-01-07", 4),
-      {
-        id: "mdac",
-        soort: "taak",
-        naam: "Aankomstkaart Maleisië invullen",
-        van: "2027-01-05T00:00+07:00",
-        tot: "2027-01-07T14:20+08:00",
-        klaar: "voor de landing in Kuala Lumpur op donderdag 7 januari",
-        let: "Gratis, voor elke reiziger, met gezondheidsverklaring. Het systeem verandert vanaf 1 januari: kijk op de site of je het NIISe-portaal of de app MyNIISe nodig hebt.",
-        acties: [{ label: "Immigratiedienst Maleisië", soort: "link", waarde: "https://www.imi.gov.my" }],
-      },
-    ],
+    id: "rit-krabi",
+    soort: "rit",
+    van: "2027-01-03T00:00+07:00",
+    tot: "2027-01-03T15:00+07:00",
+    titel: "Transfer naar Ao Nang",
+    kort: ["Ongeveer 1,5 uur", "Uur en ophaalpunt nog navragen"],
+    acties: [bel("Bel het hotel", hotels.kohYaoYai.tel)],
+    meer: { tekst: ["Uitchecken voor 12.00 uur."], acties: [route("Route naar de villa, van waar je bent", hotels.villa.maps)] },
   },
+  vertrekNaar("2027-01-07T11:50+07:00", "KBV", 2, "Vertrek uit de villa", hotels.villa),
+  vlucht("2027-01-07T11:50+07:00", "2027-01-07T14:20+08:00", "KBV", "KUL"),
+  vlucht("2027-01-07T16:30+08:00", "2027-01-07T17:30+08:00", "KUL", "PEN", ["Overstap van 2 uur 10", "Kijk na of je van terminal moet wisselen"]),
+  uitchecken("2027-01-10", "+08:00", hotels.aayu),
+  vertrekNaar("2027-01-10T16:45+08:00", "PEN", 2, "Vertrek uit Penang", hotels.aayu),
+  vlucht("2027-01-10T16:45+08:00", "2027-01-10T17:20+08:00", "PEN", "LGK"),
+  vertrekNaar("2027-01-13T12:40+08:00", "LGK", 2, "Vertrek uit Langkawi", hotels.templeTree),
+  vlucht("2027-01-13T12:40+08:00", "2027-01-13T14:25+08:00", "LGK", "SIN"),
+  uitchecken("2027-01-15", "+08:00", hotels.oasia),
+  vertrekNaar("2027-01-15T23:55+08:00", "SIN", 3, "Vertrek uit Singapore", hotels.oasia),
+  vlucht("2027-01-15T23:55+08:00", "2027-01-16T06:50+01:00", "SIN", "BRU"),
   {
-    id: "penang",
-    titel: "Penang",
-    stappen: [
-      vlucht("2027-01-07T11:50+07:00", "2027-01-07T14:20+08:00", "KBV", "KUL", { vanaf: hotels.villa }),
-      vlucht("2027-01-07T16:30+08:00", "2027-01-07T17:30+08:00", "KUL", "PEN", {
-        let: "Overstap van 2 uur 10. Kuala Lumpur heeft twee terminals: kijk na of je moet wisselen.",
-      }),
-      verblijf(hotels.aayu, "+08:00", "2027-01-07", "2027-01-10", 3, "PEN"),
-      {
-        id: "swiss",
-        soort: "taak",
-        naam: "Swissôtel in Singapore annuleren",
-        van: "2027-01-09T00:00+08:00",
-        tot: "2027-01-11T15:00+08:00",
-        klaar: "voor maandag 11 januari om 15 uur, daarna kost het een nacht",
-        let: "We slapen in Oasia. Kijk eerst of je de bevestiging van Oasia hebt. Annuleren kan via de bevestigingsmail van Swissôtel.",
-        acties: [],
-      },
-    ],
-  },
-  {
-    id: "langkawi",
-    titel: "Langkawi",
-    stappen: [
-      vlucht("2027-01-10T16:45+08:00", "2027-01-10T17:20+08:00", "PEN", "LGK", { vanaf: hotels.aayu }),
-      verblijf(hotels.templeTree, "+08:00", "2027-01-10", "2027-01-13", 3, "LGK"),
-      {
-        id: "sgac",
-        soort: "taak",
-        naam: "Aankomstkaart Singapore invullen",
-        van: "2027-01-11T00:00+08:00",
-        tot: "2027-01-13T14:25+08:00",
-        klaar: "voor de landing in Singapore op woensdag 13 januari",
-        let: "Gratis, voor elke reiziger. Eén aanvraag kan voor een groep tot 10 personen.",
-        acties: [{ label: "Naar de aankomstkaart", soort: "link", waarde: "https://eservices.ica.gov.sg/arrivalcard" }],
-      },
-    ],
-  },
-  {
-    id: "singapore",
-    titel: "Singapore",
-    stappen: [
-      vlucht("2027-01-13T12:40+08:00", "2027-01-13T14:25+08:00", "LGK", "SIN", { vanaf: hotels.templeTree }),
-      verblijf(hotels.oasia, "+08:00", "2027-01-13", "2027-01-15", 2, "SIN"),
-    ],
-  },
-  {
-    id: "terug",
-    titel: "Terugreis",
-    stappen: [
-      vlucht("2027-01-15T23:55+08:00", "2027-01-16T06:50+01:00", "SIN", "BRU", { vanaf: hotels.oasia }),
-    ],
+    id: "thuis",
+    soort: "thuis",
+    van: "2027-01-16T06:50+01:00",
+    tot: "2027-01-16T06:50+01:00",
+    uur: "6.50",
+    titel: "Landing in Brussel",
+    kort: [],
+    acties: [],
+    meer: { tekst: ["Welkom thuis!"], acties: [] },
   },
 ]
 
-export const stappen = delen.flatMap((d) => d.stappen)
-
-const DAG = 24 * 60 * 60 * 1000
-
-export const isVoorbij = (stap: Stap, nu: Date) => new Date(stap.tot) < nu
-
-export const teDoen = (nu: Date) =>
-  stappen.filter((s): s is Taak => s.soort === "taak" && new Date(s.van) <= nu && !isVoorbij(s, nu))
-
-/** Wat binnen 24 uur gebeurt, anders waar we slapen, anders het volgende. */
-export function huidigeStap(nu: Date): Stap | undefined {
-  const open = stappen.filter((s) => s.soort !== "taak" && !isVoorbij(s, nu))
-  const begin = (s: Stap) => new Date(s.van).getTime()
-  return (
-    open
-      .filter((s) => s.soort !== "verblijf" && begin(s) - nu.getTime() < DAG)
-      .sort((a, b) => begin(a) - begin(b))[0] ??
-    open.find((s) => s.soort === "verblijf" && begin(s) <= nu.getTime()) ??
-    open[0]
-  )
+const titels: Record<string, string> = {
+  "2026-12-28": "Naar Singapore",
+  "2026-12-29": "Naar Koh Yao Yai",
+  "2026-12-31": "Batikworkshop",
+  "2027-01-03": "Naar Krabi",
+  "2027-01-07": "Naar Penang",
+  "2027-01-10": "Naar Langkawi",
+  "2027-01-13": "Naar Singapore",
+  "2027-01-15": "Naar huis",
+  "2027-01-16": "Weer thuis",
 }
 
-// Datums lezen we uit de tekst zelf, zodat ze niet verschuiven met de tijdzone van het toestel.
-const MAANDEN = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"]
-const DAGEN = ["zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"]
-const delenVan = (iso: string) => iso.slice(0, 10).split("-").map(Number) as [number, number, number]
-const weekdag = (iso: string) => {
-  const [j, m, d] = delenVan(iso)
-  return DAGEN[new Date(Date.UTC(j, m - 1, d)).getUTCDay()]
+export const dagen: Dag[] = Array.from({ length: 20 }, (_, i) => {
+  const dag = inZone(tijd("2026-12-28T00:00Z") + i * DAG, "+00:00").slice(0, 10)
+  const verblijf = verblijven.find((v) => v.van <= dag && dag < v.tot)
+  const los = losseStappen.filter((s) => s.van.startsWith(dag))
+  return {
+    datum: dag,
+    zone: los[0]?.van.slice(16) ?? verblijf!.zone,
+    titel: titels[dag] ?? "Vrije dag",
+    plaats: verblijf?.plaats ?? "",
+    vrij: los.length === 0,
+    stappen: [...los, ...(verblijf ? [hotelStap(verblijf, dag)] : [])],
+  }
+})
+
+const vraagTransfer = "Vraag het uur, het ophaalpunt en een telefoonnummer aan wie de transfer boekte, of bel het hotel."
+export const taken: Taak[] = [
+  {
+    id: "transfer-2912",
+    naam: "Transfer van 29 december navragen",
+    van: "2026-12-27T00:00+01:00",
+    tot: "2026-12-29T10:05+07:00",
+    klaar: "voor de landing in Phuket, dinsdag 29 december",
+    uitleg: vraagTransfer,
+    acties: [bel("Bel het hotel", hotels.kohYaoYai.tel)],
+  },
+  {
+    id: "transfer-0301",
+    naam: "Transfer van 3 januari navragen",
+    van: "2026-12-30T00:00+07:00",
+    tot: "2027-01-03T08:00+07:00",
+    klaar: "voor zondag 3 januari",
+    uitleg: vraagTransfer,
+    acties: [bel("Bel het hotel", hotels.kohYaoYai.tel)],
+  },
+  {
+    id: "tdac",
+    naam: "Aankomstkaart Thailand invullen",
+    van: "2026-12-27T00:00+01:00",
+    tot: "2026-12-29T10:05+07:00",
+    klaar: "voor de landing in Phuket op dinsdag 29 december",
+    uitleg: "Gratis, voor elke reiziger, ook de kinderen. Hou de paspoorten, vlucht SQ 728 en het adres van het hotel klaar.",
+    acties: [link("Naar de aankomstkaart", "https://tdac.immigration.go.th")],
+  },
+  {
+    id: "pas",
+    naam: "Boarding passes Singapore-Phuket ophalen",
+    van: "2026-12-27T00:00+01:00",
+    tot: "2026-12-29T09:00+08:00",
+    klaar: "voor vlucht SQ 728 op dinsdag 29 december",
+    uitleg: "In de app van Singapore Airlines, of aan de balie in Zaventem.",
+    acties: [link("Singapore Airlines", "https://www.singaporeair.com")],
+  },
+  {
+    id: "mdac",
+    naam: "Aankomstkaart Maleisië invullen",
+    van: "2027-01-05T00:00+07:00",
+    tot: "2027-01-07T14:20+08:00",
+    klaar: "voor de landing in Kuala Lumpur op donderdag 7 januari",
+    uitleg: "Gratis, voor elke reiziger, met gezondheidsverklaring. Het systeem verandert vanaf 1 januari: kijk op de site of je het NIISe-portaal of de app MyNIISe nodig hebt.",
+    acties: [link("Immigratiedienst Maleisië", "https://www.imi.gov.my")],
+  },
+  {
+    id: "swiss",
+    naam: "Swissôtel in Singapore annuleren",
+    van: "2027-01-09T00:00+08:00",
+    tot: "2027-01-11T15:00+08:00",
+    klaar: "voor maandag 11 januari om 15 uur, daarna kost het een nacht",
+    uitleg: "We slapen in Oasia. Kijk eerst of je de bevestiging van Oasia hebt. Annuleren kan via de bevestigingsmail van Swissôtel.",
+    acties: [],
+  },
+  {
+    id: "sgac",
+    naam: "Aankomstkaart Singapore invullen",
+    van: "2027-01-11T00:00+08:00",
+    tot: "2027-01-13T14:25+08:00",
+    klaar: "voor de landing in Singapore op woensdag 13 januari",
+    uitleg: "Gratis, voor elke reiziger. Eén aanvraag kan voor een groep tot 10 personen.",
+    acties: [link("Naar de aankomstkaart", "https://eservices.ica.gov.sg/arrivalcard")],
+  },
+].sort((a, b) => tijd(a.tot) - tijd(b.tot))
+
+export const isVoorbij = (x: { tot: string }, nu: Date) => tijd(x.tot) <= nu.getTime()
+export const isBegonnen = (x: { van: string }, nu: Date) => tijd(x.van) <= nu.getTime()
+
+/** Tijdens een vlucht blijven we bij de dag van vertrek; anders telt de datum waar we zijn. */
+export function dagIndex(nu: Date) {
+  const vliegt = dagen.findIndex((d) => d.stappen.some((s) => s.soort === "vlucht" && isBegonnen(s, nu) && !isVoorbij(s, nu)))
+  if (vliegt >= 0) return vliegt
+  return Math.max(0, dagen.findLastIndex((d) => tijd(`${d.datum}T00:00${d.zone}`) <= nu.getTime()))
 }
-export const datum = (iso: string) => {
-  const [, m, d] = delenVan(iso)
-  return `${weekdag(iso)} ${d} ${MAANDEN[m - 1]}`
+
+export const huidigeStap = (dag: Dag, nu: Date) => dag.stappen.find((s) => !isVoorbij(s, nu))
+
+export function duur(ms: number) {
+  const min = Math.ceil(ms / MINUUT)
+  if (min < 60) return `${min} ${min === 1 ? "minuut" : "minuten"}`
+  if (min >= 48 * 60) return `${Math.floor(min / 60 / 24)} dagen`
+  return `${Math.floor(min / 60)} uur${min % 60 ? ` ${min % 60}` : ""}`
 }
-export const korteDatum = (iso: string) => {
-  const [, m, d] = delenVan(iso)
-  return `${weekdag(iso).slice(0, 2)} ${d}/${m}`
+
+/** Zoals "Over 50 minuten" of "Nu vertrekken". */
+export function wanneer(stap: Stap, nu: Date) {
+  if (!stap.uur) return ""
+  const over = tijd(stap.van) - nu.getTime()
+  if (over > 0) return `Over ${duur(over)}`
+  if (stap.soort === "vertrek") return "Nu vertrekken"
+  if (stap.soort === "vlucht") return `Onderweg, landing over ${duur(tijd(stap.tot) - nu.getTime())}`
+  return "Nu bezig"
 }
-export const uur = (iso: string) => iso.slice(11, 16).replace(":", ".").replace(/^0/, "")
-export const hoofdletter = (s: string) => s[0].toUpperCase() + s.slice(1)
+
+export type Land = { naam: string; zone: string; munt: "THB" | "MYR" | "SGD"; muntnaam: string; nood: { naam: string; nr: string }[] }
+const landen: (Land & { tot: string })[] = [
+  { naam: "Thailand", zone: "+07:00", munt: "THB", muntnaam: "baht", tot: "2027-01-07T14:20+08:00", nood: [{ naam: "Ambulance", nr: "1669" }, { naam: "Toeristenpolitie", nr: "1155" }] },
+  { naam: "Maleisië", zone: "+08:00", munt: "MYR", muntnaam: "ringgit", tot: "2027-01-13T14:25+08:00", nood: [{ naam: "Alle noodgevallen", nr: "999" }] },
+  { naam: "Singapore", zone: "+08:00", munt: "SGD", muntnaam: "Singaporese dollar", tot: "2027-01-16T06:50+01:00", nood: [{ naam: "Ambulance", nr: "995" }, { naam: "Politie", nr: "999" }] },
+]
+/** Voor het vertrek tonen we al Thailand. */
+export const landOp = (nu: Date): Land => landen.find((l) => !isVoorbij(l, nu)) ?? landen[landen.length - 1]
